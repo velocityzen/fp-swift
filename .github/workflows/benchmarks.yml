@@ -10,129 +10,21 @@ on:
 permissions:
   contents: read
 
-env:
-  # Same pinned toolchain installer as tests.yml.
-  SWIFTLY_VERSION: "1.2.0"
-  SWIFTLY_SHA256: a1b48692b00ea6902957423473c87bee7c7f3e18c015a4a09317102f6820b987
-  SWIFT_VERSION: "6.4"
-
 jobs:
   # When a change touches .github, zizmor audits the workflows and actions
   # first; every other job waits for it.
   zizmor:
     name: zizmor
-    uses: $/.github/workflows/zizmor.yml
+    uses: velocityzen/actions/.github/workflows/zizmor.yml@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
 
+  # velocityzen/actions' swift-benchmarks benchmarks this commit and the one
+  # it is compared with, reports every metric in the run's summary, and fails
+  # only on the metrics the benchmarks give thresholds to: malloc,
+  # object-allocation, retain and release counts. Times on a shared runner
+  # are too noisy to fail on.
   compare:
     name: Compare Benchmarks
     needs: zizmor
-    runs-on: macos-26
-    timeout-minutes: 45
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The commit to compare with is benchmarked too, so fetch history.
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Install Swift ${{ env.SWIFT_VERSION }}
-        run: |
-          curl -fsSLo "$RUNNER_TEMP/swiftly.pkg" "https://download.swift.org/swiftly/darwin/swiftly-$SWIFTLY_VERSION.pkg"
-          echo "$SWIFTLY_SHA256  $RUNNER_TEMP/swiftly.pkg" | shasum -a 256 -c -
-          installer -pkg "$RUNNER_TEMP/swiftly.pkg" -target CurrentUserHomeDirectory
-          ~/.swiftly/bin/swiftly init --assume-yes --quiet-shell-followup --skip-install
-          . "$HOME/.swiftly/env.sh"
-          swiftly install --assume-yes --use "$SWIFT_VERSION"
-          echo "$HOME/.swiftly/bin" >> "$GITHUB_PATH"
-
-      # A pull request is compared with its base branch, a push with the
-      # commit it was pushed on top of. There is nothing to compare with when
-      # that commit is unknown (a new branch, a force push) or predates the
-      # benchmarks.
-      - name: Find the commit to compare with
-        id: commits
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:Benchmarks/Package.swift" 2>/dev/null; then
-            echo "base=$BASE_SHA" >> "$GITHUB_OUTPUT"
-          else
-            echo "No benchmarks at the base commit to compare with." >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Benchmark the base commit
-        if: steps.commits.outputs.base != ''
-        working-directory: Benchmarks
-        env:
-          BASE: ${{ steps.commits.outputs.base }}
-          HEAD: ${{ steps.commits.outputs.head }}
-        run: |
-          git checkout --quiet --force --detach "$BASE"
-          swift package --allow-writing-to-package-directory benchmark baseline update base --no-progress --quiet
-          git checkout --quiet --force --detach "$HEAD"
-
-      - name: Benchmark this commit
-        working-directory: Benchmarks
-        run: |
-          swift package --allow-writing-to-package-directory benchmark baseline update head --no-progress --quiet
-
-      - name: Report results
-        if: steps.commits.outputs.base == ''
-        working-directory: Benchmarks
-        run: |
-          swift package benchmark baseline read head --format markdown --no-progress >> "$GITHUB_STEP_SUMMARY"
-
-      # A step's summary holds at most 1 MiB, which every metric of every
-      # benchmark can pass, so a comparison too large for it goes to this
-      # step's log instead.
-      - name: Report changes
-        if: steps.commits.outputs.base != ''
-        working-directory: Benchmarks
-        run: |
-          swift package benchmark baseline compare base head --format markdown --no-progress \
-              > "$RUNNER_TEMP/compare.md"
-          size=$(wc -c < "$RUNNER_TEMP/compare.md")
-          if [ "$size" -le $((1000 * 1024)) ]; then
-            {
-              echo "<details><summary>Every metric, base commit vs this commit</summary>"
-              echo
-              cat "$RUNNER_TEMP/compare.md"
-              echo
-              echo "</details>"
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Every metric, base commit vs this commit, is $((size / 1024)) KiB, too large for this summary; it is in the log of the Report changes step." >> "$GITHUB_STEP_SUMMARY"
-            echo "::group::Every metric, base commit vs this commit"
-            cat "$RUNNER_TEMP/compare.md"
-            echo "::endgroup::"
-          fi
-
-      # Fails only on the metrics the benchmarks give thresholds to: malloc,
-      # object-allocation, retain and release counts. Times on a shared
-      # runner are too noisy to fail on and are only reported above.
-      - name: Check for allocation and ARC regressions
-        if: steps.commits.outputs.base != ''
-        working-directory: Benchmarks
-        run: |
-          echo "## Allocation and ARC count changes" >> "$GITHUB_STEP_SUMMARY"
-          status=0
-          swift package benchmark baseline check base head --format markdown --no-progress \
-              > "$RUNNER_TEMP/check.md" 2> "$RUNNER_TEMP/check.err" || status=$?
-          cat "$RUNNER_TEMP/check.md" >> "$GITHUB_STEP_SUMMARY"
-          # The counts that crossed a threshold go to the log too, so a
-          # failure reads without opening the summary.
-          cat "$RUNNER_TEMP/check.md"
-          if [ "$status" -eq 0 ]; then
-            exit 0
-          fi
-          cat "$RUNNER_TEMP/check.err" >&2
-          # SwiftPM reports every plugin failure as exit status 1, so tell an
-          # improvement, which passes, from a regression or an error by the
-          # error the plugin names.
-          if grep -q "benchmarkThresholdImprovement" "$RUNNER_TEMP/check.err"; then
-            exit 0
-          fi
-          exit 1
+    uses: velocityzen/actions/.github/workflows/swift-benchmarks.yml@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
+    with:
+      swift-version: "6.4"

@@ -11,96 +11,31 @@ on:
 permissions:
   contents: read
 
-env:
-  # Same pinned toolchain installer as tests.yml.
-  SWIFTLY_VERSION: "1.2.0"
-  SWIFTLY_SHA256: a1b48692b00ea6902957423473c87bee7c7f3e18c015a4a09317102f6820b987
-  SWIFT_VERSION: "6.4"
-
 jobs:
   # A scheduled run has no change to compare with, so zizmor audits every
   # workflow first; the other jobs wait for it.
   zizmor:
     name: zizmor
-    uses: $/.github/workflows/zizmor.yml
+    uses: velocityzen/actions/.github/workflows/zizmor.yml@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
 
-  properties-macos:
-    name: Deep property tests (macOS)
+  # velocityzen/actions' swift-nightly runs the property tests with
+  # hegel.toml's nightly profile, on macOS and Linux x86_64. A failure's
+  # report ends with a `.hegel(reproducing:)` trait that replays its minimal
+  # example locally.
+  nightly:
+    name: Nightly
     needs: zizmor
-    runs-on: macos-26
-    timeout-minutes: 120
-    env:
-      # hegel.toml: new inputs every night instead of the derandomized ones.
-      HEGEL_DEFAULT_PROFILE: nightly
+    uses: velocityzen/actions/.github/workflows/swift-nightly.yml@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
+    with:
+      swift-version: "6.4"
+      arguments: --filter FPPropertyTests
       # Each property runs ten times its usual number of test cases.
-      HEGEL_TEST_CASES_SCALE: "10"
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Swift ${{ env.SWIFT_VERSION }}
-        run: |
-          curl -fsSLo "$RUNNER_TEMP/swiftly.pkg" "https://download.swift.org/swiftly/darwin/swiftly-$SWIFTLY_VERSION.pkg"
-          echo "$SWIFTLY_SHA256  $RUNNER_TEMP/swiftly.pkg" | shasum -a 256 -c -
-          installer -pkg "$RUNNER_TEMP/swiftly.pkg" -target CurrentUserHomeDirectory
-          ~/.swiftly/bin/swiftly init --assume-yes --quiet-shell-followup --skip-install
-          . "$HOME/.swiftly/env.sh"
-          swiftly install --assume-yes --use "$SWIFT_VERSION"
-          echo "$HOME/.swiftly/bin" >> "$GITHUB_PATH"
-
-      # A failure's report ends with a `.hegel(reproducing:)` trait that
-      # replays its minimal example locally.
-      - name: Run property tests
-        run: swift test --filter FPPropertyTests
-
-  properties-linux:
-    name: Deep property tests (Linux)
-    needs: zizmor
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    container:
-      image: swift:6.4
-    env:
-      HEGEL_DEFAULT_PROFILE: nightly
-      HEGEL_TEST_CASES_SCALE: "10"
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Run property tests
-        run: swift test --filter FPPropertyTests
-
-  thread-sanitizer:
-    name: ThreadSanitizer (macOS)
-    needs: zizmor
-    runs-on: macos-26
-    timeout-minutes: 60
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Swift ${{ env.SWIFT_VERSION }}
-        run: |
-          curl -fsSLo "$RUNNER_TEMP/swiftly.pkg" "https://download.swift.org/swiftly/darwin/swiftly-$SWIFTLY_VERSION.pkg"
-          echo "$SWIFTLY_SHA256  $RUNNER_TEMP/swiftly.pkg" | shasum -a 256 -c -
-          installer -pkg "$RUNNER_TEMP/swiftly.pkg" -target CurrentUserHomeDirectory
-          ~/.swiftly/bin/swiftly init --assume-yes --quiet-shell-followup --skip-install
-          . "$HOME/.swiftly/env.sh"
-          swiftly install --assume-yes --use "$SWIFT_VERSION"
-          echo "$HOME/.swiftly/bin" >> "$GITHUB_PATH"
-
-      # An exit test runs in a child process that the sanitizer's runtime is
-      # not loaded into, so it aborts there; those tests are skipped.
-      - name: Run tests under ThreadSanitizer
-        run: >-
-          swift test --sanitize=thread
-          --skip '[oO]rExit[A-Za-z]*OnFailure|applyingAtTheLastIterationDoesNotCrash'
+      scale: "10"
+      # As before: Linux x86_64 only.
+      linux-arm64: false
+      # Every test under ThreadSanitizer on macOS. An exit test runs in a
+      # child process that the sanitizer's runtime is not loaded into, so it
+      # aborts there; those tests are skipped.
+      thread-sanitizer: true
+      thread-sanitizer-arguments: --skip [oO]rExit[A-Za-z]*OnFailure|applyingAtTheLastIterationDoesNotCrash
+      timeout-minutes: 120

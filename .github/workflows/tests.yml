@@ -10,27 +10,20 @@ on:
 permissions:
   contents: read
 
-env:
-  # swiftly (swift.org's toolchain installer) for the jobs that install Swift
-  # on macOS. The versioned .pkg is pinned and checked, so a new swiftly
-  # release cannot change CI unnoticed.
-  SWIFTLY_VERSION: "1.2.0"
-  SWIFTLY_SHA256: a1b48692b00ea6902957423473c87bee7c7f3e18c015a4a09317102f6820b987
-
+# Swift is swift.org's: installed by velocityzen/actions' setup-swift on the
+# macOS runners, or the image's in the Linux containers (the simulator jobs
+# use Xcode's).
 jobs:
   # When a change touches .github, zizmor audits the workflows and actions
   # first; every other job waits for it.
   zizmor:
     name: zizmor
-    uses: $/.github/workflows/zizmor.yml
+    uses: velocityzen/actions/.github/workflows/zizmor.yml@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
 
   lint:
     name: Lint
     needs: zizmor
     runs-on: macos-26
-    env:
-      # swift-format comes with the toolchain, so it is pinned with it.
-      SWIFT_VERSION: "6.4"
 
     steps:
       - name: Checkout code
@@ -38,15 +31,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Swift ${{ env.SWIFT_VERSION }}
-        run: |
-          curl -fsSLo "$RUNNER_TEMP/swiftly.pkg" "https://download.swift.org/swiftly/darwin/swiftly-$SWIFTLY_VERSION.pkg"
-          echo "$SWIFTLY_SHA256  $RUNNER_TEMP/swiftly.pkg" | shasum -a 256 -c -
-          installer -pkg "$RUNNER_TEMP/swiftly.pkg" -target CurrentUserHomeDirectory
-          ~/.swiftly/bin/swiftly init --assume-yes --quiet-shell-followup --skip-install
-          . "$HOME/.swiftly/env.sh"
-          swiftly install --assume-yes --use "$SWIFT_VERSION"
-          echo "$HOME/.swiftly/bin" >> "$GITHUB_PATH"
+      # swift-format comes with the toolchain, so it is pinned with it.
+      - name: Set up Swift
+        uses: velocityzen/actions/setup-swift@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
+        with:
+          swift-version: "6.4"
 
       - name: Lint
         run: >-
@@ -62,8 +51,6 @@ jobs:
     name: Run macOS Tests
     needs: zizmor
     runs-on: macos-26
-    env:
-      SWIFT_VERSION: "6.4"
 
     steps:
       - name: Checkout code
@@ -73,15 +60,10 @@ jobs:
 
       # The runner's default Xcode ships an older Swift; install the exact
       # toolchain with swiftly so macOS and Linux build with the same compiler.
-      - name: Install Swift ${{ env.SWIFT_VERSION }}
-        run: |
-          curl -fsSLo "$RUNNER_TEMP/swiftly.pkg" "https://download.swift.org/swiftly/darwin/swiftly-$SWIFTLY_VERSION.pkg"
-          echo "$SWIFTLY_SHA256  $RUNNER_TEMP/swiftly.pkg" | shasum -a 256 -c -
-          installer -pkg "$RUNNER_TEMP/swiftly.pkg" -target CurrentUserHomeDirectory
-          ~/.swiftly/bin/swiftly init --assume-yes --quiet-shell-followup --skip-install
-          . "$HOME/.swiftly/env.sh"
-          swiftly install --assume-yes --use "$SWIFT_VERSION"
-          echo "$HOME/.swiftly/bin" >> "$GITHUB_PATH"
+      - name: Set up Swift
+        uses: velocityzen/actions/setup-swift@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
+        with:
+          swift-version: "6.4"
 
       - name: Swift version
         run: swift --version
@@ -90,7 +72,7 @@ jobs:
         run: swift build
 
       - name: Run tests
-        run: swift test
+        uses: velocityzen/actions/swift-test@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
 
   test-simulators:
     name: Run ${{ matrix.platform }} Simulator Tests
@@ -124,22 +106,15 @@ jobs:
           xcodebuild -version
           swift --version
 
+      # On the first simulator of its kind that Xcode can test on and that
+      # boots, newest OS first. With more than one library product, Xcode's
+      # scheme for the whole package, every test target included, is
+      # fp-swift-Package.
       - name: Run tests (${{ matrix.platform }} Simulator)
-        run: |
-          set -o pipefail
-          LINE=$(xcrun simctl list devices available | grep -m1 "${{ matrix.device-filter }}")
-          UDID=$(echo "$LINE" | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}')
-          echo "Using simulator: $LINE"
-          # With more than one library product, Xcode's scheme for the
-          # whole package, every test target included, is fp-swift-Package.
-          xcodebuild test -scheme fp-swift-Package -destination "id=$UDID,arch=arm64" \
-            | tee "$RUNNER_TEMP/xcodebuild.log" | tail -60
-
-      # The tail above can cut off the first issues of a failing run, which
-      # name the cause (a time limit, say); list every one of them.
-      - name: Show test issues
-        if: failure()
-        run: grep -E "✘|recorded an issue" "$RUNNER_TEMP/xcodebuild.log" | cut -c1-400 || true
+        uses: velocityzen/actions/xcode-test@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
+        with:
+          device: ${{ matrix.device-filter }}
+          scheme: fp-swift-Package
 
   test-linux:
     name: Run Linux Tests (Swift ${{ matrix.swift }})
@@ -167,4 +142,4 @@ jobs:
         run: swift build
 
       - name: Run tests
-        run: swift test
+        uses: velocityzen/actions/swift-test@2c9692c9cc281d73291483a8af2f604a2e28e5f3 # v1.5.0
