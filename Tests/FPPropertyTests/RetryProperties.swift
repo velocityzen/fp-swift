@@ -483,11 +483,17 @@
         }
 
         /// `RetryStatus` is public, so a status at the last iteration can be
-        /// made by hand. Applying a policy to it must not crash.
+        /// made by hand. Applying a policy to it stops without overflowing: the
+        /// iteration stays at `Int.max` and nothing is waited. It runs in its own
+        /// process, so an overflow fails this test and not the whole run;
+        /// `applyingTakesOneStep` covers every policy at this iteration.
         @Test
-        func applyingAtTheLastIterationDoesNotCrash() async {
+        func applyingAtTheLastIterationStops() async {
             await #expect(processExitsWith: .success) {
-                _ = RetryStatus(iteration: .max).applying(.limitRetries(1))
+                let next = RetryStatus(iteration: .max).applying(.limitRetries(1))
+                precondition(next.iteration == .max, "iteration \(next.iteration)")
+                precondition(next.previousDelay == nil, "waited \(String(describing: next.previousDelay))")
+                precondition(next.cumulativeDelay == .zero, "total \(next.cumulativeDelay)")
             }
         }
 

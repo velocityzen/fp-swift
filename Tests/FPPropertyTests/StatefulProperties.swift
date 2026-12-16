@@ -732,6 +732,10 @@
 
         /// A gate opens once, with the first value given or at the last arrival,
         /// and its waiter gets that value, whatever the workers do at once.
+        ///
+        /// The workers race, so a replay of the same draws can take another
+        /// path. Hegel only warns on that, because a failing order cannot be
+        /// forced. The events below show which paths the run reached.
         @Test(.hegel(Settings(testCases: 200, nondeterminism: .warn)))
         func gateUnderConcurrentUse() async throws {
             try await property { tc in

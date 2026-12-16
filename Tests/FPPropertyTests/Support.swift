@@ -188,8 +188,13 @@
     enum Consumer: Sendable, Hashable {
         case prompt
         /// Suspends `yields` times after each value, so that results pile up
-        /// behind it.
+        /// behind it. It runs at most `maxYields` of them.
         case slow(yields: Int)
+
+        /// The most suspensions a slow consumer runs per value. Each costs
+        /// time on every value, and past a few hundred the pile-up behind it
+        /// is already full.
+        static let maxYields = 300
         case onActor
 
         /// Reads every element. For each one, beats `heartbeat` and measures
@@ -209,7 +214,7 @@
                         heartbeat?.beat()
                         // The reader catches up meanwhile, so the measure
                         // comes after.
-                        for _ in 0..<yields {
+                        for _ in 0..<min(yields, Self.maxYields) {
                             await Task.yield()
                             heartbeat?.beat()
                         }
@@ -302,13 +307,13 @@
         /// read, so the long branch stops at 1,000.
         static let sourceYields: Gen<Int> = .oneOf(.just(0), .int(in: 0...3), .int(in: 0...1_000))
 
-        /// Prompt, from an actor, or slow: a few suspensions per value, or up
-        /// to hundreds. Each costs time on every value, so it stops at 300.
+        /// Prompt, from an actor, or slow: a few suspensions per value, or
+        /// any number. `Consumer.collect` caps the count it runs.
         static let consumer: Gen<Consumer> = .oneOf(
             .just(.prompt),
             .just(.onActor),
             Gen<Int>.int(in: 1...8).map { .slow(yields: $0) },
-            Gen<Int>.int(in: 0...300).map { .slow(yields: $0) }
+            Gen<Int>.int(in: 0...Int.max).map { .slow(yields: $0) }
         )
 
         /// Jobs: usually a few, sometimes hundreds. Hegel keeps arrays short

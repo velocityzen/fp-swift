@@ -61,44 +61,66 @@
         }
 
         /// After `mapAsyncOrdered`, a sink gives its model's value over the
-        /// mapped results, and once it stops, the map has read at most
-        /// `concurrency + bufferLimit` elements past the ones it took.
+        /// mapped results.
         @Test(.hegel(testCases: 300))
         func sinksStopAConcurrentMap() async throws {
-            try await property(reaching: ["the map read ahead when the sink stopped"]) { tc in
-                let sink = try #draw(.element(of: Sink.allCases), from: tc)
-                let mix = try #draw(Draw.outcomes([.keep, .fail]), from: tc)
-                let jobs = try #draw(Draw.jobs(mix), from: tc)
-                let concurrency = try #draw(Draw.parallel, from: tc)
-                let bufferLimit = try #draw(Draw.bufferLimit, from: tc)
-                let source = CountingSource(elements: jobs)
-                let output = try await tc.withStallDetection(after: stallLimit) { heartbeat in
-                    await sink.read(
-                        source.beating(heartbeat).mapAsyncOrdered(
-                            concurrency: concurrency,
-                            bufferLimit: bufferLimit
-                        ) { job in
-                            await pause(job, heartbeat)
-                            return Self.result(of: job)
-                        }
-                    )
-                }
-                let model = sink.model(jobs.map(Self.result(of:)))
-                #expect(output == model.output)
-
-                // Give a reader that ignored the stop time to read on.
-                try? await Task.sleep(for: .milliseconds(2))
-                let reads = source.reads.value
-                tc.note("reads after stopping: \(reads), taken: \(model.reads)")
-                #expect(reads - model.reads <= orderedReadAheadBound(concurrency, bufferLimit))
-
-                if !model.readsToEnd {
+            try await property(reaching: ["stopped before the end"]) { tc in
+                let run = try await Self.runConcurrentMap(tc)
+                #expect(run.output == run.model.output)
+                if !run.model.readsToEnd {
                     try tc.event("stopped before the end")
                 }
-                if reads > model.reads {
+            }
+        }
+
+        /// Once a sink after `mapAsyncOrdered` stops, the map has read at most
+        /// `concurrency + bufferLimit` elements past the ones it took.
+        @Test(.hegel(testCases: 300))
+        func concurrentMapReadsAheadAtMostItsBound() async throws {
+            try await property(reaching: ["the map read ahead when the sink stopped"]) { tc in
+                let run = try await Self.runConcurrentMap(tc)
+                // Give a reader that ignored the stop time to read on.
+                try? await Task.sleep(for: .milliseconds(2))
+                let reads = run.source.reads.value
+                tc.note("reads after stopping: \(reads), taken: \(run.model.reads)")
+                #expect(
+                    reads - run.model.reads
+                        <= orderedReadAheadBound(run.concurrency, run.bufferLimit)
+                )
+                if reads > run.model.reads {
                     try tc.event("the map read ahead when the sink stopped")
                 }
             }
+        }
+
+        /// Draws a sink and jobs, and reads the jobs through `mapAsyncOrdered`
+        /// into the sink.
+        static func runConcurrentMap(_ tc: TestCase) async throws -> (
+            output: SinkOutput,
+            model: (output: SinkOutput, reads: Int, readsToEnd: Bool),
+            source: CountingSource<Job>,
+            concurrency: Int,
+            bufferLimit: Int
+        ) {
+            let sink = try #draw(.element(of: Sink.allCases), from: tc)
+            let mix = try #draw(Draw.outcomes([.keep, .fail]), from: tc)
+            let jobs = try #draw(Draw.jobs(mix), from: tc)
+            let concurrency = try #draw(Draw.parallel, from: tc)
+            let bufferLimit = try #draw(Draw.bufferLimit, from: tc)
+            let source = CountingSource(elements: jobs)
+            let output = try await tc.withStallDetection(after: stallLimit) { heartbeat in
+                await sink.read(
+                    source.beating(heartbeat).mapAsyncOrdered(
+                        concurrency: concurrency,
+                        bufferLimit: bufferLimit
+                    ) { job in
+                        await pause(job, heartbeat)
+                        return Self.result(of: job)
+                    }
+                )
+            }
+            let model = sink.model(jobs.map(Self.result(of:)))
+            return (output, model, source, concurrency, bufferLimit)
         }
 
         /// With `failOnCancellation` before it, each sink gives its model's
