@@ -492,7 +492,7 @@
             await #expect(processExitsWith: .success) {
                 let next = RetryStatus(iteration: .max).applying(.limitRetries(1))
                 precondition(next.iteration == .max, "iteration \(next.iteration)")
-                precondition(next.previousDelay == nil, "waited \(String(describing: next.previousDelay))")
+                precondition(next.previousDelay == nil, "waited \(next.previousDelay ?? .zero)")
                 precondition(next.cumulativeDelay == .zero, "total \(next.cumulativeDelay)")
             }
         }

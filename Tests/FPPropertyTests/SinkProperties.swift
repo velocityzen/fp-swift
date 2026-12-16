@@ -95,7 +95,7 @@
 
         /// Draws a sink and jobs, and reads the jobs through `mapAsyncOrdered`
         /// into the sink.
-        static func runConcurrentMap(_ tc: TestCase) async throws -> (
+        nonisolated(nonsending) static func runConcurrentMap(_ tc: TestCase) async throws -> (
             output: SinkOutput,
             model: (output: SinkOutput, reads: Int, readsToEnd: Bool),
             source: CountingSource<Job>,
