@@ -61,12 +61,12 @@ Rules:
 - `firstSuccessOrLastError()` follows the rule of `withAny`: the first success wins, and when nothing succeeds, the last failure is the result.
 - When one of them stops reading, the stages before it stop too. A concurrent map stops reading its source and cancels the transforms still running. It does not wait for them to stop.
 - The ones that stop at the end never return for a sequence that never ends, like `withRepeat`.
-- They throw only what the sequence throws. A sequence that can't throw needs no `try`.
+- They throw only what the sequence throws. A sequence that cannot throw needs no `try`.
 - `toResult()` can run a sequence only for what its stages do, like a `tap`, without using its result. It still stops at the first failure.
 
 ## Stopping at a failure or a success
 
-`get()` reads a sequence of results the way `Result.get()` reads one result: it gives the values, and throws the first failure with its own error type. It is there for sequences that don't throw themselves:
+`get()` reads a sequence of results the way `Result.get()` reads one result: it gives the values, and throws the first failure with its own error type. It is there for sequences that do not throw themselves:
 
 ```swift
 do throws(AppError) {
@@ -107,8 +107,8 @@ let users = await ids
 ```
 
 - It checks for cancellation before each read and when the sequence ends. If the task is cancelled, it gives `.failure(error)` and ends, and does not read the sequence again.
-- The failure is an element of the sequence's own error type, so the sinks need no `try`, and they treat it like any other failure: `toResult` and `reduce` return it, and `toArray` and `last` end with it. The ones that skip failures, like `lastSuccess`, still return what they read.
-- It can't tell a sequence that ended because of the cancellation from one that ended just before it, so it gives the failure in both cases.
+- The failure is an element of the sequence's own error type. The sinks need no `try`, and they treat it like any other failure: `toResult` and `reduce` return it, and `toArray` and `last` end with it. The ones that skip failures, like `lastSuccess`, still return what they read.
+- It cannot tell a sequence that ended because of the cancellation from one that ended just before it. It gives the failure in both cases.
 - Inside `withTaskCancellationShield`, the task does not look cancelled, so every element passes through.
 
 ## Concurrent mapping
@@ -142,7 +142,7 @@ for await image in images {
 }
 ```
 
-A slow transform holds back the results after it, but not the work: later elements are still transformed, and their results wait. `bufferLimit:` caps how many results may wait, for example when the source never ends:
+A slow transform holds back the results after it, but not the work: later elements are still transformed, and their results wait. `bufferLimit:` caps how many results can wait, for example when the source never ends:
 
 ```swift
 refs.mapAsyncOrdered(concurrency: 8, bufferLimit: 64) { ref in
@@ -180,7 +180,7 @@ for await status in statuses {
 }
 ```
 
-Each later call starts once 5 seconds have passed since the one before it started, or at once if they have passed when the loop asks for the next status. Nothing runs until the loop asks, so a slow loop or a slow call never makes calls pile up.
+Each later call starts 5 seconds after the one before it started. If those 5 seconds are already over when the loop asks for the next status, the call starts at once. Nothing runs until the loop asks, so a slow loop or a slow call never makes calls pile up.
 
 To count the 5 seconds from when a call finishes instead, pass `from: .finish`. Then there are at least 5 seconds between the end of one call and the start of the next, however long the calls take:
 
@@ -190,7 +190,7 @@ let statuses = withRepeat(interval: .seconds(5), from: .finish) {
 }
 ```
 
-The operation can be sync or async, and it runs on the loop's actor. It can't throw. To go on after a failure, return a `Result`, and use `successes()`, `tapError` and the other operators for sequences of results:
+The operation can be sync or async, and it runs on the loop's actor. It cannot throw. To go on after a failure, return a `Result`, and use `successes()`, `tapError` and the other operators for sequences of results:
 
 ```swift
 let users = withRepeat(interval: .seconds(30)) {

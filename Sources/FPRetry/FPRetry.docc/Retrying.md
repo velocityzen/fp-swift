@@ -112,7 +112,7 @@ let user = await withRetry(apiPolicy) { status in
 | `p.and(q)`                             | the longer wait of `p` and `q`                      | when `p` or `q` stops                          |
 | `p.capDelay(max)`                      | the wait of `p`, at most `max`                      | when `p` stops                                 |
 | `p.limitRetriesByDelay(max)`           | the wait of `p`                                     | when the next wait is longer than `max`        |
-| `p.limitRetriesByCumulativeDelay(max)` | the wait of `p`                                     | when the total wait would be longer than `max` |
+| `p.limitRetriesByCumulativeDelay(max)` | the wait of `p`                                     | when the total wait is longer than `max`       |
 | `p.jitter(range)`                      | the wait of `p`, times a random number from `range` | when `p` stops                                 |
 
 `constantDelay`, `exponentialBackoff` and `requestedDelay` never stop by themselves. Combine them with a limit, for example `.and(.limitRetries(5))`.

@@ -40,7 +40,7 @@ ThreadSanitizer. To run the same locally:
 ```sh
 HEGEL_DEFAULT_PROFILE=nightly HEGEL_TEST_CASES_SCALE=10 swift test --filter FPPropertyTests
 swift test --sanitize=thread \
-    --skip '[oO]rExit[A-Za-z]*OnFailure|applyingAtTheLastIterationDoesNotCrash'
+    --skip '[oO]rExit[A-Za-z]*OnFailure|applyingAtTheLastIterationStops'
 ```
 
 Exit tests are skipped under ThreadSanitizer: their child process starts
@@ -48,18 +48,18 @@ without the sanitizer's runtime and aborts.
 
 ## Documentation
 
-`README.md` is the source of the documentation. A script makes the DocC articles in `Sources/FP/FP.docc` and `Sources/FPRetry/FPRetry.docc` from it, and the quick start on each landing page. Don't edit those by hand. Edit `README.md`, then run:
+`README.md` is the source of the documentation. A script makes the DocC articles in `Sources/FP/FP.docc` and `Sources/FPRetry/FPRetry.docc` from it, and the quick start on each landing page. Do not edit those by hand. Edit `README.md`, then run:
 
 ```sh
 swift Scripts/make-docc-articles.swift            # write the articles
 swift Scripts/make-docc-articles.swift --check    # change nothing; fail when an article is out of date
 ```
 
-- **Articles.** Each article is made from one or more `## ` sections of the README, as `articles` at the top of the script lists them. The script fails on a section that no article uses. A new article also needs a `<doc:>` link in the Topics of `FP.md` or `FPRetry.md`.
-- **Links.** DocC can't follow links to README sections (`#…`) or to relative paths. The script fails on them. Add the DocC link that replaces each one to `linkEdits` in the script.
-- **Line length.** Keep code lines in the README at 72 characters or fewer. DocC cuts off longer lines, and the script fails on them.
-- **Tests.** Every README example is also a test, in `Tests/fpTests/Readme/` and `Tests/FPRetryTests/Readme/`. When you change an example, change its test too.
-- **Symbol docs.** Keep doc comments short and in plain English. Say what the API does and what to watch out for. Don't repeat the code.
+- Articles: each article is made from one or more `## ` sections of the README, as `articles` at the top of the script lists them. The script fails on a section that no article uses. A new article also needs a `<doc:>` link in the Topics of `FP.md` or `FPRetry.md`.
+- Links: DocC cannot follow links to README sections (`#…`) or to relative paths. The script fails on them. Add the DocC link that replaces each one to `linkEdits` in the script.
+- Line length: keep code lines in the README at 72 characters or fewer. DocC cuts off longer lines, and the script fails on them.
+- Tests: every README example is also a test, in `Tests/fpTests/Readme/` and `Tests/FPRetryTests/Readme/`. When you change an example, change its test too.
+- Symbol docs: keep doc comments short and in plain English. Say what the API does and what to watch out for. Do not repeat the code.
 
 To see the result, open the package in Xcode and choose Product → Build Documentation.
 

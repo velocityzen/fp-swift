@@ -37,5 +37,5 @@ jobs:
       # child process that the sanitizer's runtime is not loaded into, so it
       # aborts there; those tests are skipped.
       thread-sanitizer: true
-      thread-sanitizer-arguments: --skip [oO]rExit[A-Za-z]*OnFailure|applyingAtTheLastIterationDoesNotCrash
+      thread-sanitizer-arguments: --skip [oO]rExit[A-Za-z]*OnFailure|applyingAtTheLastIterationStops
       timeout-minutes: 120

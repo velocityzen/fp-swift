@@ -37,7 +37,7 @@ fetchUser(id: 1)
     .finally { spinner.stop() }
 ```
 
-The versions whose closure throws or returns a `Result` can't end a chain this way. Their result may hold the closure's failure, so Swift warns when it is not used.
+The versions whose closure throws or returns a `Result` cannot end a chain this way. Their result can hold the closure's failure, so Swift warns when it is not used.
 
 ## Recovering from failures
 

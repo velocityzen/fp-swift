@@ -166,7 +166,7 @@ fetchUser(id: 1)
     .finally { spinner.stop() }
 ```
 
-The versions whose closure throws or returns a `Result` can't end a chain this way. Their result may hold the closure's failure, so Swift warns when it is not used.
+The versions whose closure throws or returns a `Result` cannot end a chain this way. Their result can hold the closure's failure, so Swift warns when it is not used.
 
 ## Recovering from failures
 
@@ -338,7 +338,7 @@ let profile = await withTimeout(.seconds(5), failingWith: .timeout) {
 
 Cancellation stops only code that checks for it, like `Task.sleep` and `URLSession` calls. A long loop with no `await` runs to its end.
 
-`withAll`, `withAny` and `withTimeout` run each call in a child task. In Swift 6.4.2, `withTaskCancellationShield` covers them only in part. A task cancelled before the call runs them as if it were not cancelled. But a task cancelled while they run still cancels the child tasks, although [SE-0504](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0504-task-cancellation-shields.md) says it should not. `withTimeout` can then return its timeout failure at once.
+`withAll`, `withAny` and `withTimeout` run each call in a child task. In Swift 6.4.2, `withTaskCancellationShield` covers them only in part. A task cancelled before the call runs them as if it were not cancelled. But a task cancelled while they run still cancels the child tasks, although [SE-0504](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0504-task-cancellation-shields.md) says that it must not. `withTimeout` can then return its timeout failure at once.
 
 ## Async sequences of results
 
@@ -401,12 +401,12 @@ Rules:
 - `firstSuccessOrLastError()` follows the rule of `withAny`: the first success wins, and when nothing succeeds, the last failure is the result.
 - When one of them stops reading, the stages before it stop too. A concurrent map stops reading its source and cancels the transforms still running. It does not wait for them to stop.
 - The ones that stop at the end never return for a sequence that never ends, like `withRepeat`.
-- They throw only what the sequence throws. A sequence that can't throw needs no `try`.
+- They throw only what the sequence throws. A sequence that cannot throw needs no `try`.
 - `toResult()` can run a sequence only for what its stages do, like a `tap`, without using its result. It still stops at the first failure.
 
 ### Stopping at a failure or a success
 
-`get()` reads a sequence of results the way `Result.get()` reads one result: it gives the values, and throws the first failure with its own error type. It is there for sequences that don't throw themselves:
+`get()` reads a sequence of results the way `Result.get()` reads one result: it gives the values, and throws the first failure with its own error type. It is there for sequences that do not throw themselves:
 
 ```swift
 do throws(AppError) {
@@ -447,8 +447,8 @@ let users = await ids
 ```
 
 - It checks for cancellation before each read and when the sequence ends. If the task is cancelled, it gives `.failure(error)` and ends, and does not read the sequence again.
-- The failure is an element of the sequence's own error type, so the sinks need no `try`, and they treat it like any other failure: `toResult` and `reduce` return it, and `toArray` and `last` end with it. The ones that skip failures, like `lastSuccess`, still return what they read.
-- It can't tell a sequence that ended because of the cancellation from one that ended just before it, so it gives the failure in both cases.
+- The failure is an element of the sequence's own error type. The sinks need no `try`, and they treat it like any other failure: `toResult` and `reduce` return it, and `toArray` and `last` end with it. The ones that skip failures, like `lastSuccess`, still return what they read.
+- It cannot tell a sequence that ended because of the cancellation from one that ended just before it. It gives the failure in both cases.
 - Inside `withTaskCancellationShield`, the task does not look cancelled, so every element passes through.
 
 ## Concurrent mapping
@@ -482,7 +482,7 @@ for await image in images {
 }
 ```
 
-A slow transform holds back the results after it, but not the work: later elements are still transformed, and their results wait. `bufferLimit:` caps how many results may wait, for example when the source never ends:
+A slow transform holds back the results after it, but not the work: later elements are still transformed, and their results wait. `bufferLimit:` caps how many results can wait, for example when the source never ends:
 
 ```swift
 refs.mapAsyncOrdered(concurrency: 8, bufferLimit: 64) { ref in
@@ -520,7 +520,7 @@ for await status in statuses {
 }
 ```
 
-Each later call starts once 5 seconds have passed since the one before it started, or at once if they have passed when the loop asks for the next status. Nothing runs until the loop asks, so a slow loop or a slow call never makes calls pile up.
+Each later call starts 5 seconds after the one before it started. If those 5 seconds are already over when the loop asks for the next status, the call starts at once. Nothing runs until the loop asks, so a slow loop or a slow call never makes calls pile up.
 
 To count the 5 seconds from when a call finishes instead, pass `from: .finish`. Then there are at least 5 seconds between the end of one call and the start of the next, however long the calls take:
 
@@ -530,7 +530,7 @@ let statuses = withRepeat(interval: .seconds(5), from: .finish) {
 }
 ```
 
-The operation can be sync or async, and it runs on the loop's actor. It can't throw. To go on after a failure, return a `Result`, and use `successes()`, `tapError` and the other operators for sequences of results:
+The operation can be sync or async, and it runs on the loop's actor. It cannot throw. To go on after a failure, return a `Result`, and use `successes()`, `tapError` and the other operators for sequences of results:
 
 ```swift
 let users = withRepeat(interval: .seconds(30)) {
@@ -663,7 +663,7 @@ let user = await withRetry(apiPolicy) { status in
 | `p.and(q)`                             | the longer wait of `p` and `q`                      | when `p` or `q` stops                          |
 | `p.capDelay(max)`                      | the wait of `p`, at most `max`                      | when `p` stops                                 |
 | `p.limitRetriesByDelay(max)`           | the wait of `p`                                     | when the next wait is longer than `max`        |
-| `p.limitRetriesByCumulativeDelay(max)` | the wait of `p`                                     | when the total wait would be longer than `max` |
+| `p.limitRetriesByCumulativeDelay(max)` | the wait of `p`                                     | when the total wait is longer than `max`       |
 | `p.jitter(range)`                      | the wait of `p`, times a random number from `range` | when `p` stops                                 |
 
 `constantDelay`, `exponentialBackoff` and `requestedDelay` never stop by themselves. Combine them with a limit, for example `.and(.limitRetries(5))`.
